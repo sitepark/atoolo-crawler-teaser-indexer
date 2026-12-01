@@ -66,6 +66,7 @@ class Indexer implements \Atoolo\Search\Indexer, IndexerInterface
 
                 $document->setField('id', $this->buildDocumentId($finalDocument, $source));
                 $document->setField('title', $finalDocument->getTitle());
+                $document->setField('sp_title', $finalDocument->getTitle());
 
                 if (!empty($finalDocument->getIntroText()) && $config->introTextPresent()) {
                     $intro = $finalDocument->getIntroText();

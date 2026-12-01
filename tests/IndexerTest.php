@@ -177,6 +177,21 @@ final class IndexerTest extends TestCase
         $indexer->doIndex([], $this->config);
     }
 
+    public function testDoIndexSetsTitleAndSpTitle(): void
+    {
+        $added = [];
+        $indexer = $this->makeCapturingIndexer($added);
+
+        $indexer->doIndex([
+            new ExtractedData('https://example.com/', 'Haupt- und Finanzausschuss'),
+        ], $this->config);
+
+        $this->assertCount(1, $added);
+        $fields = $added[0]->getFields();
+        $this->assertSame('Haupt- und Finanzausschuss', $fields['title']);
+        $this->assertSame('Haupt- und Finanzausschuss', $fields['sp_title']);
+    }
+
     public function testDoIndexWithIntroTextPresentSetsIntroField(): void
     {
         $added = [];
