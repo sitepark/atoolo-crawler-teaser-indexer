@@ -246,7 +246,9 @@ final class CrawlerPipelineE2ETest extends TestCase
 
         $this->assertSame('Artikel A', $fields['title']);
         $this->assertSame('Artikel A', $fields['sp_title']);
+        $this->assertSame('text/html', $fields['contenttype']);
         $this->assertSame('Einleitung A', $fields['sp_intro']);
+        $this->assertSame('Einleitung A', $fields['description']);
         self::assertInstanceOf(\DateTimeInterface::class, $fields['sp_date']);
         $this->assertSame('2026-01-14', $fields['sp_date']->format('Y-m-d'));
         $this->assertSame(['e2e'], $fields['sp_source']);

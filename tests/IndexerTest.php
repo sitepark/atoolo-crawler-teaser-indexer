@@ -193,6 +193,21 @@ final class IndexerTest extends TestCase
         $this->assertSame('Haupt- und Finanzausschuss', $fields['sp_title']);
     }
 
+    public function testDoIndexMarksDocumentsAsHtml(): void
+    {
+        $added = [];
+        $indexer = $this->makeCapturingIndexer($added);
+
+        $indexer->doIndex([
+            new ExtractedData('https://example.com/', 'Title'),
+        ], $this->config);
+
+        $this->assertCount(1, $added);
+        // The Sitekit search result list reads contenttype of every external
+        // document and fails without it.
+        $this->assertSame('text/html', $added[0]->getFields()['contenttype']);
+    }
+
     public function testDoIndexWithIntroTextPresentSetsIntroField(): void
     {
         $added = [];
@@ -204,6 +219,9 @@ final class IndexerTest extends TestCase
 
         $this->assertCount(1, $added);
         $this->assertSame('Intro text here', $added[0]->getFields()['sp_intro']);
+        // atoolo/search-bundle and the Sitekit search read the teaser text of
+        // external documents from description.
+        $this->assertSame('Intro text here', $added[0]->getFields()['description']);
     }
 
     public function testDoIndexWithoutIntroTextPresentOmitsIntroField(): void
@@ -217,6 +235,7 @@ final class IndexerTest extends TestCase
 
         $this->assertCount(1, $added);
         $this->assertArrayNotHasKey('sp_intro', $added[0]->getFields());
+        $this->assertArrayNotHasKey('description', $added[0]->getFields());
     }
 
     public function testDoIndexWithDatetimePresentSetsDateField(): void
