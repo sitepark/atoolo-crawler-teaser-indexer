@@ -16,10 +16,11 @@ use Atoolo\Search\Service\Indexer\SolrIndexUpdater;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Solarium\QueryType\Update\Query\Document;
-use Solarium\QueryType\Update\Result as SolrUpdateResult;
 
 final class IndexerTest extends TestCase
 {
+    use SolrUpdaterTypes;
+
     private PipelineConfig $config;
 
     private function makeConfig(array $overrides = []): PipelineConfig
@@ -42,11 +43,11 @@ final class IndexerTest extends TestCase
         ?SolrIndexService $indexService = null,
         ?LoggerInterface $logger = null,
     ): Indexer {
-        $updateResult = $this->createMock(SolrUpdateResult::class);
+        $updateResult = $this->createMock(self::solrUpdateResultClass());
         $updateResult->method('getStatus')->willReturn(0);
 
         $updater = $this->createMock(SolrIndexUpdater::class);
-        $updater->method('createDocument')->willReturn(new Document());
+        $updater->method('createDocument')->willReturn(self::newSolrDocument());
         $updater->method('update')->willReturn($updateResult);
 
         $defaultIndexService = $this->createMock(SolrIndexService::class);
@@ -73,11 +74,11 @@ final class IndexerTest extends TestCase
      */
     private function makeCapturingIndexer(array &$added, array $configOverrides = []): Indexer
     {
-        $updateResult = $this->createMock(SolrUpdateResult::class);
+        $updateResult = $this->createMock(self::solrUpdateResultClass());
         $updateResult->method('getStatus')->willReturn(0);
 
         $updater = $this->createMock(SolrIndexUpdater::class);
-        $updater->method('createDocument')->willReturnCallback(static fn(): Document => new Document());
+        $updater->method('createDocument')->willReturnCallback(static fn(): Document => self::newSolrDocument());
         $updater->method('addDocument')->willReturnCallback(
             static function (Document $document) use (&$added): void {
                 $added[] = $document;
@@ -261,7 +262,7 @@ final class IndexerTest extends TestCase
 
     public function testDoIndexLogsWarningWhenDateFieldCannotBeSet(): void
     {
-        $document = $this->createMock(Document::class);
+        $document = $this->createMock(self::solrDocumentClass());
         $document->method('setField')->willReturnCallback(
             static function (string $name) use (&$document): Document {
                 if ('sp_date' === $name) {
@@ -272,7 +273,7 @@ final class IndexerTest extends TestCase
             },
         );
 
-        $updateResult = $this->createMock(SolrUpdateResult::class);
+        $updateResult = $this->createMock(self::solrUpdateResultClass());
         $updateResult->method('getStatus')->willReturn(0);
 
         $updater = $this->createMock(SolrIndexUpdater::class);
@@ -295,14 +296,14 @@ final class IndexerTest extends TestCase
 
     public function testDoIndexLogsErrorWhenSolrUpdateStatusIsNonZero(): void
     {
-        $updateResult = $this->createMock(SolrUpdateResult::class);
+        $updateResult = $this->createMock(self::solrUpdateResultClass());
         $updateResult->method('getStatus')->willReturn(1);
         $updateResult->method('getResponse')->willReturn(
             new \Solarium\Core\Client\Response('', ['HTTP/1.1 500 Internal Server Error']),
         );
 
         $updater = $this->createMock(SolrIndexUpdater::class);
-        $updater->method('createDocument')->willReturn(new Document());
+        $updater->method('createDocument')->willReturn(self::newSolrDocument());
         $updater->method('update')->willReturn($updateResult);
 
         $indexService = $this->createMock(SolrIndexService::class);
@@ -327,7 +328,7 @@ final class IndexerTest extends TestCase
     public function testDoIndexRethrowsWhenSolrUpdateThrows(): void
     {
         $updater = $this->createMock(SolrIndexUpdater::class);
-        $updater->method('createDocument')->willReturn(new Document());
+        $updater->method('createDocument')->willReturn(self::newSolrDocument());
         $updater->method('update')->willThrowException(new \RuntimeException('Solr not reachable'));
 
         $indexService = $this->createMock(SolrIndexService::class);
@@ -358,10 +359,10 @@ final class IndexerTest extends TestCase
                 throw new \RuntimeException('document creation failed');
             }
 
-            return new Document();
+            return self::newSolrDocument();
         });
 
-        $updateResult = $this->createMock(SolrUpdateResult::class);
+        $updateResult = $this->createMock(self::solrUpdateResultClass());
         $updateResult->method('getStatus')->willReturn(0);
         $updater->method('update')->willReturn($updateResult);
 

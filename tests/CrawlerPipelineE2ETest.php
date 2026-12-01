@@ -24,7 +24,6 @@ use Atoolo\Search\Service\Indexer\SolrIndexUpdater;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Solarium\QueryType\Update\Query\Document;
-use Solarium\QueryType\Update\Result as SolrUpdateResult;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
@@ -40,6 +39,8 @@ use Symfony\Component\HttpClient\Response\MockResponse;
  */
 final class CrawlerPipelineE2ETest extends TestCase
 {
+    use SolrUpdaterTypes;
+
     private const BASE = 'https://example.com';
 
     /** @var list<string> */
@@ -137,11 +138,11 @@ final class CrawlerPipelineE2ETest extends TestCase
 
     private function solrIndexService(): SolrIndexService
     {
-        $result = $this->createStub(SolrUpdateResult::class);
+        $result = $this->createStub(self::solrUpdateResultClass());
         $result->method('getStatus')->willReturn(0);
 
         $updater = $this->createStub(SolrIndexUpdater::class);
-        $updater->method('createDocument')->willReturnCallback(static fn(): Document => new Document());
+        $updater->method('createDocument')->willReturnCallback(static fn(): Document => self::newSolrDocument());
         $updater->method('addDocument')->willReturnCallback(function (Document $document): void {
             $this->indexedDocuments[] = $document;
         });

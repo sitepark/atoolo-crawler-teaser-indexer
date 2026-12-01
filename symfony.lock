@@ -1,4 +1,7 @@
 {
+    "atoolo/index-bundle": {
+        "version": "1.2.0"
+    },
     "atoolo/resource-bundle": {
         "version": "1.7.0"
     },
