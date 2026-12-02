@@ -184,7 +184,7 @@ final class CrawlerPipelineE2ETest extends TestCase
     private function indexedTitles(): array
     {
         return array_map(
-            static fn(Document $document): string => (string) $document->getFields()['title'],
+            static fn(Document $document): string => (string) $document->getFields()['sp_title'],
             $this->indexedDocuments,
         );
     }
@@ -244,8 +244,8 @@ final class CrawlerPipelineE2ETest extends TestCase
 
         $fields = $this->indexedDocument(self::BASE . '/news/a')->getFields();
 
-        $this->assertSame('Artikel A', $fields['title']);
         $this->assertSame('Artikel A', $fields['sp_title']);
+        $this->assertArrayNotHasKey('title', $fields);
         $this->assertSame('text/html', $fields['contenttype']);
         $this->assertSame('Einleitung A', $fields['sp_intro']);
         $this->assertSame('Einleitung A', $fields['description']);

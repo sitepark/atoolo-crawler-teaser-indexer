@@ -65,7 +65,6 @@ class Indexer implements \Atoolo\Search\Indexer, IndexerInterface
                 $document = $updater->createDocument();
 
                 $document->setField('id', $this->buildDocumentId($finalDocument, $source));
-                $document->setField('title', $finalDocument->getTitle());
                 $document->setField('sp_title', $finalDocument->getTitle());
                 // Required by the Sitekit search result list for every
                 // document with an external url.

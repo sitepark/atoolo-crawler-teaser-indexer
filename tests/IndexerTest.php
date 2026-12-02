@@ -178,7 +178,7 @@ final class IndexerTest extends TestCase
         $indexer->doIndex([], $this->config);
     }
 
-    public function testDoIndexSetsTitleAndSpTitle(): void
+    public function testDoIndexSetsTitle(): void
     {
         $added = [];
         $indexer = $this->makeCapturingIndexer($added);
@@ -189,7 +189,6 @@ final class IndexerTest extends TestCase
 
         $this->assertCount(1, $added);
         $fields = $added[0]->getFields();
-        $this->assertSame('Haupt- und Finanzausschuss', $fields['title']);
         $this->assertSame('Haupt- und Finanzausschuss', $fields['sp_title']);
     }
 
