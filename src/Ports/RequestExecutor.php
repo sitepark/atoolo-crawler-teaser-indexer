@@ -138,6 +138,10 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
      * with a single backoff sleep between waves, until they succeed or exhaust
      * `sp_max_retry`.
      *
+     * `sp_delay_ms` applies between waves: before a wave is fired, each of its
+     * hosts waits until `sp_delay_ms` have passed since its previous request.
+     * The requests of one wave are not delayed against each other.
+     *
      * @param list<string> $urls
      *
      * @return array<string, ResponseInterface> Responses keyed by URL
@@ -153,6 +157,8 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
         $backoffMs = $config->backoffMs();
 
         while ([] !== $pending) {
+            $this->throttleHosts($pending, $config);
+
             // Fire all requests of this wave; responses are lazy and start
             // transferring concurrently as soon as the first one is read.
             /** @var array<string, ResponseInterface> $responses */
@@ -283,6 +289,26 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
         }
 
         return $fallbackDelayMs;
+    }
+
+    /**
+     * Throttles each host of a wave once, so a wave to one host waits
+     * `sp_delay_ms` after the previous one, but not per request.
+     *
+     * @param list<string> $urls
+     */
+    private function throttleHosts(array $urls, PipelineConfig $config): void
+    {
+        /** @var array<string, true> $throttled */
+        $throttled = [];
+        foreach ($urls as $url) {
+            $host = parse_url($url, PHP_URL_HOST);
+            if (!is_string($host) || isset($throttled[$host])) {
+                continue;
+            }
+            $throttled[$host] = true;
+            $this->throttle($url, $config);
+        }
     }
 
     /**

@@ -250,6 +250,52 @@ final class RequestExecutorTest extends TestCase
         $this->assertSame(RequestExecutor::MAX_RESPONSE_BYTES, strlen($result['https://example.com/big']->getContent()));
     }
 
+    /**
+     * `sp_delay_ms` applies between two chunks to the same host; the
+     * requests of one chunk are still sent at once.
+     */
+    public function testRequestChunkWaitsTheDelayBetweenChunksToTheSameHost(): void
+    {
+        /** @var array<string, float> $sentAt */
+        $sentAt = [];
+        $httpClient = new MockHttpClient(
+            static function (string $method, string $url) use (&$sentAt): MockResponse {
+                $sentAt[$url] = microtime(true);
+
+                return new MockResponse('ok');
+            },
+        );
+        $config = $this->makeConfig(['sp_delay_ms' => 200]);
+        $executor = new RequestExecutor([], $httpClient, $this->createStub(LoggerInterface::class));
+
+        $executor->requestChunk(['https://example.com/a', 'https://example.com/b'], $config);
+        $executor->requestChunk(['https://example.com/c', 'https://example.com/d'], $config);
+
+        $this->assertGreaterThanOrEqual(
+            0.19,
+            $sentAt['https://example.com/c'] - $sentAt['https://example.com/a'],
+            'the second chunk waits sp_delay_ms after the first one',
+        );
+        $this->assertLessThan(
+            0.1,
+            $sentAt['https://example.com/b'] - $sentAt['https://example.com/a'],
+            'the requests of one chunk are not delayed against each other',
+        );
+    }
+
+    public function testRequestChunkDoesNotDelayChunksToOtherHosts(): void
+    {
+        $httpClient = new MockHttpClient(static fn(): MockResponse => new MockResponse('ok'));
+        $config = $this->makeConfig(['sp_delay_ms' => 500]);
+        $executor = new RequestExecutor([], $httpClient, $this->createStub(LoggerInterface::class));
+
+        $executor->requestChunk(['https://example.com/a'], $config);
+        $start = microtime(true);
+        $executor->requestChunk(['https://example.org/a'], $config);
+
+        $this->assertLessThan(0.25, microtime(true) - $start);
+    }
+
     public function testRequestChunkDeduplicatesUrls(): void
     {
         $httpClient = new MockHttpClient(static fn(): MockResponse => new MockResponse('ok'));
