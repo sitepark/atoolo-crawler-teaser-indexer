@@ -251,10 +251,10 @@ final class RequestExecutorTest extends TestCase
     }
 
     /**
-     * `sp_delay_ms` applies between two chunks to the same host; the
-     * requests of one chunk are still sent at once.
+     * `sp_delay_ms` applies between every two requests to the same host,
+     * within a chunk and between chunks.
      */
-    public function testRequestChunkWaitsTheDelayBetweenChunksToTheSameHost(): void
+    public function testRequestChunkWaitsTheDelayBetweenRequestsToTheSameHost(): void
     {
         /** @var array<string, float> $sentAt */
         $sentAt = [];
@@ -273,13 +273,13 @@ final class RequestExecutorTest extends TestCase
 
         $this->assertGreaterThanOrEqual(
             0.19,
-            $sentAt['https://example.com/c'] - $sentAt['https://example.com/a'],
-            'the second chunk waits sp_delay_ms after the first one',
-        );
-        $this->assertLessThan(
-            0.1,
             $sentAt['https://example.com/b'] - $sentAt['https://example.com/a'],
-            'the requests of one chunk are not delayed against each other',
+            'the requests of one chunk wait sp_delay_ms',
+        );
+        $this->assertGreaterThanOrEqual(
+            0.19,
+            $sentAt['https://example.com/c'] - $sentAt['https://example.com/b'],
+            'the next chunk waits sp_delay_ms after the last request',
         );
     }
 

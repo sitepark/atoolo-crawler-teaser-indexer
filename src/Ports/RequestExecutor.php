@@ -124,23 +124,15 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
     }
 
     /**
-     * Executes all requests of a chunk concurrently.
+     * Executes the requests of a chunk one after another.
      *
-     * Unlike {@see request()}, this method first fires every request of the
-     * chunk (Symfony's HttpClient returns lazy responses immediately) and only
-     * then reads them. Reading the first response pumps the transfer of all
-     * in-flight requests, so the whole chunk is downloaded concurrently instead
-     * of one URL after another. The chunk size therefore acts as the effective
-     * concurrency limit.
+     * Two requests to the same host start at least `sp_delay_ms` apart, also
+     * within a chunk.
      *
      * Retries are handled wave by wave: URLs that hit a transport error or a
-     * configured retry status code are collected and fired together again,
-     * with a single backoff sleep between waves, until they succeed or exhaust
+     * configured retry status code are collected and requested again, with a
+     * single backoff sleep between waves, until they succeed or exhaust
      * `sp_max_retry`.
-     *
-     * `sp_delay_ms` applies between waves: before a wave is fired, each of its
-     * hosts waits until `sp_delay_ms` have passed since its previous request.
-     * The requests of one wave are not delayed against each other.
      *
      * @param list<string> $urls
      *
@@ -157,26 +149,25 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
         $backoffMs = $config->backoffMs();
 
         while ([] !== $pending) {
-            $this->throttleHosts($pending, $config);
-
-            // Fire all requests of this wave; responses are lazy and start
-            // transferring concurrently as soon as the first one is read.
-            /** @var array<string, ResponseInterface> $responses */
-            $responses = [];
-            foreach ($pending as $url) {
-                try {
-                    $responses[$url] = $this->httpClient->request('GET', $url, $this->requestOptions($config));
-                } catch (\Throwable $e) {
-                    // e.g. a malformed URL: skip it, the rest of the chunk goes on
-                    $this->logger->error('Request could not be sent', ['url' => $url, 'exception' => $e]);
-                }
-            }
-
             /** @var list<string> $retry */
             $retry = [];
             $waitMs = 0;
 
-            foreach ($responses as $url => $response) {
+            // One request after another, sp_delay_ms apart. Each response is
+            // read before the next request, because Symfony only sends a
+            // request when its response is read.
+            foreach ($pending as $url) {
+                $this->throttle($url, $config);
+
+                try {
+                    $response = $this->httpClient->request('GET', $url, $this->requestOptions($config));
+                } catch (\Throwable $e) {
+                    // e.g. a malformed URL: skip it, the rest of the chunk goes on
+                    $this->logger->error('Request could not be sent', ['url' => $url, 'exception' => $e]);
+
+                    continue;
+                }
+
                 try {
                     $status = $response->getStatusCode();
 
@@ -289,26 +280,6 @@ final class RequestExecutor implements RequestExecutorInterface, ResetInterface
         }
 
         return $fallbackDelayMs;
-    }
-
-    /**
-     * Throttles each host of a wave once, so a wave to one host waits
-     * `sp_delay_ms` after the previous one, but not per request.
-     *
-     * @param list<string> $urls
-     */
-    private function throttleHosts(array $urls, PipelineConfig $config): void
-    {
-        /** @var array<string, true> $throttled */
-        $throttled = [];
-        foreach ($urls as $url) {
-            $host = parse_url($url, PHP_URL_HOST);
-            if (!is_string($host) || isset($throttled[$host])) {
-                continue;
-            }
-            $throttled[$host] = true;
-            $this->throttle($url, $config);
-        }
     }
 
     /**
